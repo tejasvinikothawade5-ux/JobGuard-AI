@@ -1,0 +1,7 @@
+.env
+.secret_key
+jobguard.db
+__pycache__/
+*.pyc
+venv/
+.venv/
