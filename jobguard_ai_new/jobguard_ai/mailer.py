@@ -70,7 +70,11 @@ def send_reset_email(to_email, name, link, minutes):
     """Returns 'smtp' or 'console' so callers/tests know which path was used."""
     if smtp_configured():
         msg = _build_message(to_email, name, link, minutes)
-        threading.Thread(target=_smtp_send, args=(msg,), daemon=True).start()
+        if os.environ.get("VERCEL") or os.environ.get("VERCEL_ENV"):
+            # Serverless invocations freeze after returning the response, so send synchronously.
+            _smtp_send(msg)
+        else:
+            threading.Thread(target=_smtp_send, args=(msg,), daemon=True).start()
         return "smtp"
 
     bar = "=" * 72

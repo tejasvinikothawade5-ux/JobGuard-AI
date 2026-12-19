@@ -1,0 +1,30 @@
+# Virtual environments
+venv/
+.venv/
+*/venv/
+*/*/venv/
+
+# Secrets & environment files
+.env
+.env.*
+!.env.example
+.secret_key
+**/.secret_key
+
+# Local SQLite database files
+*.db
+*.sqlite
+*.sqlite3
+
+# Python caches
+__pycache__/
+**/__pycache__/
+*.py[cod]
+*$py.class
+
+# Generated training dataset (recreate with: python model/dataset_generator.py)
+# Note: model/artifacts.joblib and model/job_listings.csv ARE kept for runtime predictions.
+jobguard_ai_new/jobguard_ai/model/job_dataset.csv
+
+# Vercel local CLI folder
+.vercel/

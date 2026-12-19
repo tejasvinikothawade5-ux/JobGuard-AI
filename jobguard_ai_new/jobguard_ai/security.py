@@ -17,6 +17,7 @@ deployment, move the counters to Redis.
 """
 
 import hmac
+import logging
 import os
 import re
 import secrets
@@ -26,6 +27,8 @@ from collections import defaultdict, deque
 from urllib.parse import urlparse
 
 from flask import request, session
+
+_log = logging.getLogger("jobguard.security")
 
 # ---------------------------------------------------------------------
 # Secrets / configuration
@@ -48,19 +51,7 @@ def load_dotenv(path):
                 os.environ[key] = value
 
 
-def load_secret_key(base_dir):
-    """
-    Order of preference:
-      1. JOBGUARD_SECRET_KEY environment variable / .env (use this in production)
-      2. a random key generated once and saved to .secret_key (git-ignored)
-    There is deliberately NO hard-coded fallback: a published default key lets anyone
-    forge login cookies.
-    """
-    env_key = os.environ.get("JOBGUARD_SECRET_KEY", "")
-    if len(env_key) >= 16:
-        return env_key
-
-    path = os.path.join(base_dir, ".secret_key")
+def _read_or_create_secret_file(path):
     if os.path.exists(path):
         with open(path, "r", encoding="utf-8") as fh:
             existing = fh.read().strip()
@@ -75,6 +66,34 @@ def load_secret_key(base_dir):
     except OSError:
         pass
     return new_key
+
+
+def load_secret_key(base_dir):
+    """
+    Order of preference:
+      1. JOBGUARD_SECRET_KEY (or SECRET_KEY) environment variable / .env (required for production)
+      2. A random key generated once and saved to .secret_key (git-ignored)
+      3. On read-only serverless filesystems (e.g. Vercel), /tmp fallback or ephemeral key
+    There is deliberately NO hard-coded fallback: a published default key lets anyone
+    forge login cookies.
+    """
+    env_key = os.environ.get("JOBGUARD_SECRET_KEY") or os.environ.get("SECRET_KEY") or ""
+    if len(env_key) >= 16:
+        return env_key
+
+    primary_path = os.path.join(base_dir, ".secret_key")
+    try:
+        return _read_or_create_secret_file(primary_path)
+    except OSError:
+        _log.warning(
+            "JOBGUARD_SECRET_KEY is not set and %s is read-only. "
+            "Set JOBGUARD_SECRET_KEY in your environment variables so sessions persist across serverless instances.",
+            base_dir,
+        )
+        try:
+            return _read_or_create_secret_file("/tmp/.jobguard_secret_key")
+        except OSError:
+            return secrets.token_hex(32)
 
 
 # ---------------------------------------------------------------------

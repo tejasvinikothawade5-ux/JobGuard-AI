@@ -1,7 +1,10 @@
 .env
 .secret_key
 jobguard.db
+*.db
 __pycache__/
 *.pyc
 venv/
 .venv/
+.vercel/
+model/job_dataset.csv

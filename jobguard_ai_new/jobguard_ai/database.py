@@ -19,13 +19,31 @@ if missing), so current accounts and profiles keep working.
 
 import hashlib
 import json
+import logging
 import os
 import secrets
 import sqlite3
 from datetime import datetime, timedelta, timezone
 
+_log = logging.getLogger("jobguard.db")
+
 HERE = os.path.dirname(os.path.abspath(__file__))
-DB_PATH = os.path.join(HERE, "jobguard.db")
+
+
+def _resolve_db_path():
+    custom = os.environ.get("JOBGUARD_DB_PATH", "").strip()
+    if custom:
+        return custom
+    if os.environ.get("VERCEL") or os.environ.get("VERCEL_ENV") or not os.access(HERE, os.W_OK):
+        _log.warning(
+            "Using ephemeral SQLite database at /tmp/jobguard.db on serverless/read-only filesystem. "
+            "Data will reset on cold starts; configure an external database (e.g. Neon Postgres) for permanent persistence."
+        )
+        return "/tmp/jobguard.db"
+    return os.path.join(HERE, "jobguard.db")
+
+
+DB_PATH = _resolve_db_path()
 
 RESET_TTL_MINUTES = 30
 HIGH_RISK_SCORE = 70

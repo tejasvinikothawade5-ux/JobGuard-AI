@@ -32,10 +32,13 @@ import numpy as np
 from scipy.sparse import hstack, csr_matrix
 from flask import (Flask, request, jsonify, render_template, session, redirect,
                    url_for, flash, g)
+from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import generate_password_hash, check_password_hash
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.append(os.path.join(HERE, "model"))
+MODEL_DIR = os.path.join(HERE, "model")
+if MODEL_DIR not in sys.path:
+    sys.path.insert(0, MODEL_DIR)
 
 import security as sec
 
@@ -53,12 +56,21 @@ ARTIFACT_PATH = os.path.join(HERE, "model", "artifacts.joblib")
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 
-app = Flask(__name__)
+IS_VERCEL = bool(os.environ.get("VERCEL") or os.environ.get("VERCEL_ENV"))
+
+app = Flask(
+    __name__,
+    template_folder=os.path.join(HERE, "templates"),
+    static_folder=os.path.join(HERE, "static"),
+)
+if IS_VERCEL:
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
+
 app.config.update(
     SECRET_KEY=sec.load_secret_key(HERE),
     SESSION_COOKIE_HTTPONLY=True,          # JavaScript cannot read the login cookie
     SESSION_COOKIE_SAMESITE="Lax",         # not sent on cross-site POSTs
-    SESSION_COOKIE_SECURE=os.environ.get("JOBGUARD_HTTPS") == "1",  # set JOBGUARD_HTTPS=1 once deployed on https
+    SESSION_COOKIE_SECURE=(os.environ.get("JOBGUARD_HTTPS") == "1") or IS_VERCEL,
     PERMANENT_SESSION_LIFETIME=timedelta(days=7),
     MAX_CONTENT_LENGTH=1 * 1024 * 1024,    # reject request bodies over 1 MB
 )
@@ -314,6 +326,9 @@ def _reset_base_url():
     configured = os.environ.get("JOBGUARD_BASE_URL", "").strip().rstrip("/")
     if configured:
         return configured
+    vercel_prod = os.environ.get("VERCEL_PROJECT_PRODUCTION_URL", "").strip().rstrip("/")
+    if vercel_prod:
+        return f"https://{vercel_prod}"
     if request.host.split(":")[0] in ("127.0.0.1", "localhost"):
         return request.host_url.rstrip("/")
     return request.host_url.rstrip("/") if not mailer.smtp_configured() else None
