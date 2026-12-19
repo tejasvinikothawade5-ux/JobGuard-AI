@@ -1,10 +1,10 @@
+
 {
-  "$schema": "https://openapi.vercel.sh/vercel.json",
-  "framework": "flask",
+  "version": 2,
   "functions": {
     "index.py": {
-      "maxDuration": 60,
-      "excludeFiles": "{venv/**,jobguard_ai_new/venv/**,jobguard_ai_new/jobguard_ai/venv/**,jobguard_ai_new/jobguard_ai/model/job_dataset.csv,jobguard_ai_new/jobguard_ai/model/dataset_generator.py,jobguard_ai_new/jobguard_ai/model/job_listings_generator.py,jobguard_ai_new/jobguard_ai/model/train_model.py,jobguard_ai_new/jobguard_ai/jobguard.db,jobguard_ai_new/jobguard_ai/.secret_key,jobguard_ai_new/jobguard_ai/static/**,**/__pycache__/**}"
+      "runtime": "python3.12"
     }
   }
 }
+
